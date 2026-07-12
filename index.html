@@ -53,6 +53,18 @@
             </label>
           </fieldset>
 
+          <fieldset class="risk-picker">
+            <legend>Risk</legend>
+            <label class="risk-option risk-low">
+              <input type="radio" name="risk" value="low" checked>
+              <span>Low risk</span>
+            </label>
+            <label class="risk-option risk-high">
+              <input type="radio" name="risk" value="high">
+              <span>High risk</span>
+            </label>
+          </fieldset>
+
           <button class="add-button" id="addButton" type="submit">
             <span aria-hidden="true">+</span>
             <span>Add idea</span>
@@ -93,17 +105,73 @@
           <div class="idea-content">
             <div class="idea-heading">
               <p class="idea-caption"></p>
-              <span class="priority-badge"></span>
+              <div class="idea-badges">
+                <span class="priority-badge"></span>
+                <span class="risk-badge"></span>
+              </div>
             </div>
             <a class="idea-link" target="_blank" rel="noreferrer"></a>
             <time class="idea-time"></time>
           </div>
-          <button class="done-button" type="button" title="Mark done" aria-label="Mark done">
-            <span aria-hidden="true">&#10003;</span>
-          </button>
+          <div class="idea-actions">
+            <button class="edit-button" type="button" title="Edit idea" aria-label="Edit idea">Edit</button>
+            <button class="done-button" type="button" title="Mark done" aria-label="Mark done">
+              <span aria-hidden="true">&#10003;</span>
+            </button>
+          </div>
         </article>
       </li>
     </template>
+
+    <dialog class="edit-dialog" id="editDialog">
+      <form class="edit-form" id="editForm">
+        <div class="edit-header">
+          <h2>Edit idea</h2>
+          <button class="close-button" id="cancelEditButton" type="button" aria-label="Close edit form">x</button>
+        </div>
+
+        <label class="field">
+          <span>Caption</span>
+          <textarea id="editCaption" name="caption" rows="4" maxlength="1000" required></textarea>
+        </label>
+
+        <label class="field">
+          <span>Link</span>
+          <input id="editLink" name="link" type="text" inputmode="url" autocomplete="url">
+        </label>
+
+        <fieldset class="priority-picker">
+          <legend>Priority</legend>
+          <label class="priority-option priority-one">
+            <input type="radio" name="editPriority" value="1">
+            <span>1</span>
+          </label>
+          <label class="priority-option priority-two">
+            <input type="radio" name="editPriority" value="2">
+            <span>2</span>
+          </label>
+          <label class="priority-option priority-three">
+            <input type="radio" name="editPriority" value="3">
+            <span>3</span>
+          </label>
+        </fieldset>
+
+        <fieldset class="risk-picker">
+          <legend>Risk</legend>
+          <label class="risk-option risk-low">
+            <input type="radio" name="editRisk" value="low">
+            <span>Low risk</span>
+          </label>
+          <label class="risk-option risk-high">
+            <input type="radio" name="editRisk" value="high">
+            <span>High risk</span>
+          </label>
+        </fieldset>
+
+        <button class="save-button" type="submit">Save changes</button>
+        <p class="form-status" id="editStatus" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
 
     <script src="app.js" defer></script>
   </body>

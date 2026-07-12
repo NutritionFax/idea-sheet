@@ -2,7 +2,8 @@ const STORAGE_KEY = "idea-sheet-v1";
 
 const state = {
   ideas: [],
-  lastAddedId: null
+  lastAddedId: null,
+  editingId: null
 };
 
 const form = document.querySelector("#ideaForm");
@@ -18,11 +19,22 @@ const emptyState = document.querySelector("#emptyState");
 const totalCount = document.querySelector("#totalCount");
 const totalLabel = document.querySelector("#totalLabel");
 const shownCount = document.querySelector("#shownCount");
+const editDialog = document.querySelector("#editDialog");
+const editForm = document.querySelector("#editForm");
+const editCaptionInput = document.querySelector("#editCaption");
+const editLinkInput = document.querySelector("#editLink");
+const editStatus = document.querySelector("#editStatus");
+const cancelEditButton = document.querySelector("#cancelEditButton");
 
 const priorityNames = {
   1: "Gold",
   2: "Silver",
   3: "Bronze"
+};
+
+const riskNames = {
+  low: "Low risk",
+  high: "High risk"
 };
 
 function makeId() {
@@ -43,10 +55,27 @@ function normalizeUrl(input) {
   return parsed.toString();
 }
 
+function normalizeIdea(idea) {
+  const priority = Number(idea.priority);
+  const risk = idea.risk === "high" ? "high" : "low";
+  return {
+    ...idea,
+    id: idea.id || makeId(),
+    caption: String(idea.caption || ""),
+    link: String(idea.link || ""),
+    priority: [1, 2, 3].includes(priority) ? priority : 3,
+    risk,
+    createdAt: idea.createdAt || new Date().toISOString(),
+    completed: Boolean(idea.completed),
+    completedAt: idea.completedAt || null
+  };
+}
+
 function loadIdeas() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    state.ideas = Array.isArray(saved) ? saved : [];
+    state.ideas = Array.isArray(saved) ? saved.map(normalizeIdea) : [];
+    saveIdeas();
   } catch {
     state.ideas = [];
   }
@@ -99,6 +128,11 @@ function setStatus(message, isError = false) {
   formStatus.classList.toggle("is-error", isError);
 }
 
+function setEditStatus(message, isError = false) {
+  editStatus.textContent = message;
+  editStatus.classList.toggle("is-error", isError);
+}
+
 function updateStats(active, shown) {
   totalCount.textContent = active.length;
   totalLabel.textContent = active.length === 1 ? "idea" : "ideas";
@@ -118,6 +152,7 @@ function render() {
     const node = template.content.firstElementChild.cloneNode(true);
     node.dataset.id = idea.id;
     node.classList.add(`priority-${idea.priority}`);
+    node.classList.add(idea.risk === "high" ? "risk-high-card" : "risk-low-card");
 
     if (idea.id === state.lastAddedId) {
       node.classList.add("is-new");
@@ -129,6 +164,7 @@ function render() {
 
     node.querySelector(".idea-caption").textContent = idea.caption;
     node.querySelector(".priority-badge").textContent = `${idea.priority} ${priorityNames[idea.priority]}`;
+    node.querySelector(".risk-badge").textContent = riskNames[idea.risk] || riskNames.low;
 
     const link = node.querySelector(".idea-link");
     if (idea.link) {
@@ -143,6 +179,7 @@ function render() {
     time.dateTime = idea.createdAt;
     time.textContent = formatDate(idea.createdAt);
 
+    node.querySelector(".edit-button").addEventListener("click", () => openEditIdea(idea.id));
     node.querySelector(".done-button").addEventListener("click", () => completeIdea(idea.id, node));
     list.appendChild(node);
   }
@@ -152,6 +189,7 @@ function addIdea(event) {
   event.preventDefault();
   const caption = captionInput.value.trim();
   const priority = Number(new FormData(form).get("priority"));
+  const risk = new FormData(form).get("risk") === "high" ? "high" : "low";
 
   if (!caption) {
     captionInput.focus();
@@ -173,6 +211,7 @@ function addIdea(event) {
     caption,
     link,
     priority,
+    risk,
     createdAt: new Date().toISOString(),
     completed: false,
     completedAt: null
@@ -184,6 +223,7 @@ function addIdea(event) {
 
   form.reset();
   document.querySelector("input[name='priority'][value='1']").checked = true;
+  document.querySelector("input[name='risk'][value='low']").checked = true;
   captionInput.focus();
   addButton.classList.add("is-added");
   setStatus("Added.");
@@ -193,6 +233,66 @@ function addIdea(event) {
   window.setTimeout(() => {
     if (formStatus.textContent === "Added.") setStatus("");
   }, 1600);
+}
+
+function openEditIdea(id) {
+  const idea = state.ideas.find((item) => item.id === id);
+  if (!idea) return;
+
+  state.editingId = id;
+  editCaptionInput.value = idea.caption;
+  editLinkInput.value = idea.link || "";
+  const priorityInput = editForm.querySelector(`input[name="editPriority"][value="${idea.priority}"]`);
+  const riskInput = editForm.querySelector(`input[name="editRisk"][value="${idea.risk || "low"}"]`);
+  if (priorityInput) priorityInput.checked = true;
+  if (riskInput) riskInput.checked = true;
+  setEditStatus("");
+  editDialog.showModal();
+  editCaptionInput.focus();
+}
+
+function closeEditIdea() {
+  state.editingId = null;
+  editForm.reset();
+  setEditStatus("");
+  editDialog.close();
+}
+
+function saveEditedIdea(event) {
+  event.preventDefault();
+  const idea = state.ideas.find((item) => item.id === state.editingId);
+  if (!idea) {
+    closeEditIdea();
+    return;
+  }
+
+  const caption = editCaptionInput.value.trim();
+  const priority = Number(new FormData(editForm).get("editPriority"));
+  const risk = new FormData(editForm).get("editRisk") === "high" ? "high" : "low";
+
+  if (!caption) {
+    editCaptionInput.focus();
+    setEditStatus("Caption is required.", true);
+    return;
+  }
+
+  let link = "";
+  try {
+    link = normalizeUrl(editLinkInput.value);
+  } catch (error) {
+    editLinkInput.focus();
+    setEditStatus(error.message, true);
+    return;
+  }
+
+  idea.caption = caption;
+  idea.link = link;
+  idea.priority = [1, 2, 3].includes(priority) ? priority : idea.priority;
+  idea.risk = risk;
+  idea.updatedAt = new Date().toISOString();
+  saveIdeas();
+  render();
+  closeEditIdea();
 }
 
 function completeIdea(id, node) {
@@ -207,6 +307,11 @@ function completeIdea(id, node) {
 }
 
 form.addEventListener("submit", addIdea);
+editForm.addEventListener("submit", saveEditedIdea);
+cancelEditButton.addEventListener("click", closeEditIdea);
+editDialog.addEventListener("click", (event) => {
+  if (event.target === editDialog) closeEditIdea();
+});
 searchInput.addEventListener("input", render);
 priorityFilter.addEventListener("change", render);
 
