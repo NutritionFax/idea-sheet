@@ -1,4 +1,4 @@
-const CACHE_NAME = "idea-sheet-v5";
+const CACHE_NAME = "idea-sheet-v6";
 const APP_ASSETS = [
   ".",
   "index.html",

@@ -13,6 +13,7 @@ const addButton = document.querySelector("#addButton");
 const formStatus = document.querySelector("#formStatus");
 const searchInput = document.querySelector("#searchInput");
 const priorityFilter = document.querySelector("#priorityFilter");
+const riskFilter = document.querySelector("#riskFilter");
 const list = document.querySelector("#ideasList");
 const template = document.querySelector("#ideaTemplate");
 const emptyState = document.querySelector("#emptyState");
@@ -95,11 +96,13 @@ function activeIdeas() {
 function filteredIdeas() {
   const query = searchInput.value.trim().toLowerCase();
   const priority = priorityFilter.value;
+  const risk = riskFilter.value;
 
   return activeIdeas().filter((idea) => {
     const matchesText = !query || idea.caption.toLowerCase().includes(query);
     const matchesPriority = priority === "all" || String(idea.priority) === priority;
-    return matchesText && matchesPriority;
+    const matchesRisk = risk === "all" || idea.risk === risk;
+    return matchesText && matchesPriority && matchesRisk;
   });
 }
 
@@ -314,6 +317,7 @@ editDialog.addEventListener("click", (event) => {
 });
 searchInput.addEventListener("input", render);
 priorityFilter.addEventListener("change", render);
+riskFilter.addEventListener("change", render);
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

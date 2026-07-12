@@ -406,7 +406,7 @@ select:focus {
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(140px, 180px);
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 160px) minmax(120px, 160px);
   gap: 12px;
   align-items: end;
 }
