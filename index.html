@@ -95,10 +95,22 @@
                 <option value="high">High risk</option>
               </select>
             </label>
+            <label class="select-field">
+              <span>Status</span>
+              <select id="statusFilter">
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+                <option value="all">All</option>
+              </select>
+            </label>
           </div>
 
           <div class="list-meta">
             <span id="shownCount">0 shown</span>
+            <div class="backup-actions">
+              <button class="backup-button" id="importButton" type="button">Import</button>
+              <button class="backup-button" id="exportButton" type="button">Export</button>
+            </div>
           </div>
 
           <ol class="ideas-list" id="ideasList"></ol>
@@ -178,6 +190,23 @@
 
         <button class="save-button" type="submit">Save changes</button>
         <p class="form-status" id="editStatus" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
+
+    <dialog class="edit-dialog" id="backupDialog">
+      <form class="edit-form" id="backupForm">
+        <div class="edit-header">
+          <h2>Import backup</h2>
+          <button class="close-button" id="cancelBackupButton" type="button" aria-label="Close import form">x</button>
+        </div>
+
+        <label class="field">
+          <span>Backup JSON</span>
+          <textarea id="backupText" rows="9" spellcheck="false"></textarea>
+        </label>
+
+        <button class="save-button" type="submit">Import ideas</button>
+        <p class="form-status" id="backupStatus" role="status" aria-live="polite"></p>
       </form>
     </dialog>
 

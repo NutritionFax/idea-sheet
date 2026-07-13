@@ -14,6 +14,7 @@ const formStatus = document.querySelector("#formStatus");
 const searchInput = document.querySelector("#searchInput");
 const priorityFilter = document.querySelector("#priorityFilter");
 const riskFilter = document.querySelector("#riskFilter");
+const statusFilter = document.querySelector("#statusFilter");
 const list = document.querySelector("#ideasList");
 const template = document.querySelector("#ideaTemplate");
 const emptyState = document.querySelector("#emptyState");
@@ -26,6 +27,13 @@ const editCaptionInput = document.querySelector("#editCaption");
 const editLinkInput = document.querySelector("#editLink");
 const editStatus = document.querySelector("#editStatus");
 const cancelEditButton = document.querySelector("#cancelEditButton");
+const importButton = document.querySelector("#importButton");
+const exportButton = document.querySelector("#exportButton");
+const backupDialog = document.querySelector("#backupDialog");
+const backupForm = document.querySelector("#backupForm");
+const backupText = document.querySelector("#backupText");
+const backupStatus = document.querySelector("#backupStatus");
+const cancelBackupButton = document.querySelector("#cancelBackupButton");
 
 const priorityNames = {
   1: "Gold",
@@ -87,9 +95,18 @@ function saveIdeas() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state.ideas));
 }
 
-function activeIdeas() {
+function countedIdeas() {
+  return state.ideas.filter((idea) => !idea.completed);
+}
+
+function ideasByStatus() {
+  const status = statusFilter.value;
   return state.ideas
-    .filter((idea) => !idea.completed)
+    .filter((idea) => {
+      if (status === "completed") return idea.completed;
+      if (status === "all") return true;
+      return !idea.completed;
+    })
     .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
 }
 
@@ -98,7 +115,7 @@ function filteredIdeas() {
   const priority = priorityFilter.value;
   const risk = riskFilter.value;
 
-  return activeIdeas().filter((idea) => {
+  return ideasByStatus().filter((idea) => {
     const matchesText = !query || idea.caption.toLowerCase().includes(query);
     const matchesPriority = priority === "all" || String(idea.priority) === priority;
     const matchesRisk = risk === "all" || idea.risk === risk;
@@ -136,6 +153,11 @@ function setEditStatus(message, isError = false) {
   editStatus.classList.toggle("is-error", isError);
 }
 
+function setBackupStatus(message, isError = false) {
+  backupStatus.textContent = message;
+  backupStatus.classList.toggle("is-error", isError);
+}
+
 function updateStats(active, shown) {
   totalCount.textContent = active.length;
   totalLabel.textContent = active.length === 1 ? "idea" : "ideas";
@@ -143,19 +165,20 @@ function updateStats(active, shown) {
 }
 
 function render() {
-  const active = activeIdeas();
+  const active = countedIdeas();
   const shown = filteredIdeas();
   updateStats(active, shown);
   list.replaceChildren();
 
   emptyState.hidden = shown.length !== 0;
-  emptyState.textContent = active.length === 0 ? "No ideas yet." : "No matching ideas.";
+  emptyState.textContent = state.ideas.length === 0 ? "No ideas yet." : "No matching ideas.";
 
   for (const idea of shown) {
     const node = template.content.firstElementChild.cloneNode(true);
     node.dataset.id = idea.id;
     node.classList.add(`priority-${idea.priority}`);
     node.classList.add(idea.risk === "high" ? "risk-high-card" : "risk-low-card");
+    if (idea.completed) node.classList.add("is-completed");
 
     if (idea.id === state.lastAddedId) {
       node.classList.add("is-new");
@@ -183,7 +206,16 @@ function render() {
     time.textContent = formatDate(idea.createdAt);
 
     node.querySelector(".edit-button").addEventListener("click", () => openEditIdea(idea.id));
-    node.querySelector(".done-button").addEventListener("click", () => completeIdea(idea.id, node));
+    const doneButton = node.querySelector(".done-button");
+    if (idea.completed) {
+      doneButton.classList.add("restore-button");
+      doneButton.title = "Restore idea";
+      doneButton.setAttribute("aria-label", "Restore idea");
+      doneButton.textContent = "Restore";
+      doneButton.addEventListener("click", () => restoreIdea(idea.id));
+    } else {
+      doneButton.addEventListener("click", () => completeIdea(idea.id, node));
+    }
     list.appendChild(node);
   }
 }
@@ -309,6 +341,79 @@ function completeIdea(id, node) {
   window.setTimeout(render, 180);
 }
 
+function restoreIdea(id) {
+  const idea = state.ideas.find((item) => item.id === id);
+  if (idea) {
+    idea.completed = false;
+    idea.completedAt = null;
+    idea.updatedAt = new Date().toISOString();
+    saveIdeas();
+  }
+  render();
+}
+
+function openBackupDialog() {
+  backupText.value = "";
+  setBackupStatus("");
+  backupDialog.showModal();
+  backupText.focus();
+}
+
+function closeBackupDialog() {
+  backupForm.reset();
+  setBackupStatus("");
+  backupDialog.close();
+}
+
+function importBackup(event) {
+  event.preventDefault();
+  let incoming;
+  try {
+    incoming = JSON.parse(backupText.value);
+  } catch {
+    setBackupStatus("Backup JSON is not valid.", true);
+    return;
+  }
+
+  const importedIdeas = Array.isArray(incoming)
+    ? incoming
+    : Array.isArray(incoming.ideas)
+      ? incoming.ideas
+      : [];
+
+  if (importedIdeas.length === 0) {
+    setBackupStatus("No ideas found in that backup.", true);
+    return;
+  }
+
+  const existingIds = new Set(state.ideas.map((idea) => idea.id));
+  let added = 0;
+  for (const idea of importedIdeas.map(normalizeIdea)) {
+    if (!existingIds.has(idea.id)) {
+      state.ideas.push(idea);
+      existingIds.add(idea.id);
+      added += 1;
+    }
+  }
+
+  saveIdeas();
+  render();
+  setBackupStatus(`${added} idea${added === 1 ? "" : "s"} imported.`);
+  window.setTimeout(closeBackupDialog, 900);
+}
+
+async function exportBackup() {
+  const payload = JSON.stringify({ ideas: state.ideas }, null, 2);
+  try {
+    await navigator.clipboard.writeText(payload);
+    setStatus("Backup copied.");
+  } catch {
+    backupText.value = payload;
+    setBackupStatus("Copy this backup JSON.");
+    backupDialog.showModal();
+  }
+}
+
 form.addEventListener("submit", addIdea);
 editForm.addEventListener("submit", saveEditedIdea);
 cancelEditButton.addEventListener("click", closeEditIdea);
@@ -318,6 +423,14 @@ editDialog.addEventListener("click", (event) => {
 searchInput.addEventListener("input", render);
 priorityFilter.addEventListener("change", render);
 riskFilter.addEventListener("change", render);
+statusFilter.addEventListener("change", render);
+importButton.addEventListener("click", openBackupDialog);
+exportButton.addEventListener("click", exportBackup);
+backupForm.addEventListener("submit", importBackup);
+cancelBackupButton.addEventListener("click", closeBackupDialog);
+backupDialog.addEventListener("click", (event) => {
+  if (event.target === backupDialog) closeBackupDialog();
+});
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
