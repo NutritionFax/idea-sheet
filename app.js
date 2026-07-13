@@ -1,5 +1,48 @@
 const STORAGE_KEY = "idea-sheet-v1";
 
+const RECOVERY_IDEAS = [
+  {
+    id: "35ac52d1-c0f6-44e8-a91b-b57af1770e9f",
+    caption: "ffwfewfew",
+    link: "https://www.youtube.com/",
+    priority: 1,
+    risk: "low",
+    createdAt: "2026-07-01T21:45:54.879Z",
+    completed: true,
+    completedAt: "2026-07-01T21:46:11.276Z"
+  },
+  {
+    id: "74e0200c-49a4-4fb2-846e-c7d4d557ea60",
+    caption: "ewfawefaewffwefaw",
+    link: "https://fawef/",
+    priority: 2,
+    risk: "low",
+    createdAt: "2026-07-01T21:46:00.718Z",
+    completed: false,
+    completedAt: null
+  },
+  {
+    id: "b40d1bb7-40fe-486e-93a6-3c321cb91e0a",
+    caption: "fffffffffff",
+    link: "",
+    priority: 1,
+    risk: "low",
+    createdAt: "2026-07-01T21:46:21.320Z",
+    completed: false,
+    completedAt: null
+  },
+  {
+    id: "ad65ecfd-0557-41f9-8a8f-23bfcd94d4f2",
+    caption: "Xxd",
+    link: "",
+    priority: 1,
+    risk: "low",
+    createdAt: "2026-07-01T22:08:45.055Z",
+    completed: false,
+    completedAt: null
+  }
+];
+
 const state = {
   ideas: [],
   lastAddedId: null,
@@ -84,15 +127,27 @@ function loadIdeas() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
     state.ideas = Array.isArray(saved) ? saved.map(normalizeIdea) : [];
+    mergeRecoveryIdeas();
     saveIdeas();
   } catch {
-    state.ideas = [];
+    state.ideas = RECOVERY_IDEAS.map(normalizeIdea);
+    saveIdeas();
   }
   render();
 }
 
 function saveIdeas() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state.ideas));
+}
+
+function mergeRecoveryIdeas() {
+  const existingIds = new Set(state.ideas.map((idea) => idea.id));
+  for (const recoveryIdea of RECOVERY_IDEAS.map(normalizeIdea)) {
+    if (!existingIds.has(recoveryIdea.id)) {
+      state.ideas.push(recoveryIdea);
+      existingIds.add(recoveryIdea.id);
+    }
+  }
 }
 
 function countedIdeas() {
